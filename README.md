@@ -1,4 +1,4 @@
-# 1sell · CDEK 0.2.0
+# 1sell · CDEK 0.2.1
 
 [MIT license](LICENSE) · Python 3.11+ · [Русский](README.ru.md)
 
@@ -111,3 +111,12 @@ CDEK SDK · [OAuth](https://github.com/cdek-it/sdk2.0/blob/master/src/Http/Api.p
 · [Barcodes](https://github.com/cdek-it/sdk2.0/blob/master/src/Actions/Barcodes.php)
 · [Lookup by merchant reference](https://web-tolk.ru/dev/biblioteki/wt-cdek-library-for-joomla-developers/documentation/wt-cdek-entities-orders)
 · [Barcode response](https://openintegrations.dev/docs/CDEK/Order-management/Get-barcode/)
+
+## Install from a release
+
+Download the wheel, source archive (`.tar.gz`) and `SHA256SUMS` from [v0.2.1](https://github.com/msrv-1sell/1sell-connector-cdek/releases/tag/v0.2.1) into an empty directory. Activate a fresh virtual environment and run the commands below there. Installing third-party dependencies requires a package index or a local wheel directory.
+
+```sh
+sha256sum --check SHA256SUMS && python -m pip install ./onesell_connector_cdek-0.2.1-py3-none-any.whl
+python -m pip check
+```

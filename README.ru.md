@@ -1,4 +1,4 @@
-# 1sell · СДЭК 0.2.0
+# 1sell · СДЭК 0.2.1
 
 [Лицензия MIT](LICENSE) · Python 3.11+ · [English](README.md)
 
@@ -72,3 +72,12 @@ CDEK SDK · [OAuth](https://github.com/cdek-it/sdk2.0/blob/master/src/Http/Api.p
 · [Barcodes](https://github.com/cdek-it/sdk2.0/blob/master/src/Actions/Barcodes.php)
 · [Lookup by merchant reference](https://web-tolk.ru/dev/biblioteki/wt-cdek-library-for-joomla-developers/documentation/wt-cdek-entities-orders)
 · [Barcode response](https://openintegrations.dev/docs/CDEK/Order-management/Get-barcode/)
+
+## Установка из выпуска
+
+Из [выпуска v0.2.1](https://github.com/msrv-1sell/1sell-connector-cdek/releases/tag/v0.2.1) скачайте wheel, исходный архив `.tar.gz` и `SHA256SUMS` в отдельную папку. В этой папке с активным виртуальным окружением выполните команды ниже. Для загрузки зависимостей pip нужен доступ в сеть или локальный набор wheel.
+
+```sh
+sha256sum --check SHA256SUMS && python -m pip install ./onesell_connector_cdek-0.2.1-py3-none-any.whl
+python -m pip check
+```
