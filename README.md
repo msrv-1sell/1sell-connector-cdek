@@ -120,3 +120,11 @@ Download the wheel, source archive (`.tar.gz`) and `SHA256SUMS` from [v0.2.1](ht
 sha256sum --check SHA256SUMS && python -m pip install ./onesell_connector_cdek-0.2.1-py3-none-any.whl
 python -m pip check
 ```
+
+### Checkout adapter
+
+Build the separate `onesell-checkout-cdek` distribution from `checkout-adapter/`. It co-installs with the original `onesell-connector-cdek==0.2.1` distribution and uses its verified sandbox client. The sandbox package exposes `cdek` under `onesell.checkout.shipping.v1`. Its profile maps exact locality labels to CDEK city codes. It converts server-prepared parcel sizes to centimeters, checks the original quote and profile, and reads shipments by their original sender reference. For shipment creation the platform supplies the saved item names, amounts, and unit masses. A print job is an explicit write. Reading a label uses the saved print job ID, checks that the print job belongs to the shipment, and reads its PDF from the fixed sandbox API.
+
+### Historical Core 0.1.47 checkout
+
+Build `onesell-checkout-legacy-cdek` from `checkout-legacy/`. The separate wheel uses the exact native 0.2.1 distribution and exposes the `cdek` port in `onesell.checkout.legacy.shipping.v1`. The installation must pin both distributions and map the stored `cdek` provider ID to this port. The port validates historical seller settings, applies the saved tariff and reads tracking and labels for the original carrier records. Core retains the shipment and print job references.

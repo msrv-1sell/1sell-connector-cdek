@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onesell-checkout-legacy-cdek"
+version = "0.1.0.dev3"
+description = "Compatibility codecs for the 1sell checkout 0.1.47 cdek provider"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["onesell-connector-cdek==0.2.1", "pydantic>=2.10,<3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.entry-points."onesell.checkout.legacy.shipping.v1"]
+cdek = "onesell_checkout_legacy_cdek:factory"

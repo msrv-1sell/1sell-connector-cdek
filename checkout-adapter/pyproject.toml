@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onesell-checkout-cdek"
+version = "0.3.0.dev3"
+description = "Test-only cdek adapter for the 1sell checkout contract"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["onesell-connector-cdek==0.2.1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.entry-points."onesell.checkout.shipping.v1"]
+cdek = "onesell_checkout_cdek:factory"

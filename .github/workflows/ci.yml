@@ -15,4 +15,64 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install httpx==0.28.1 '.[test]'
-      - run: python -I -m pytest -q --import-mode=importlib
+      - run: python -m pip check
+      - run: python -I -m pytest -q --import-mode=importlib tests
+
+  checkout-wheels:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - directory: checkout-adapter
+            wheel: onesell_checkout_cdek-0.3.0.dev3-py3-none-any.whl
+            sha256: 230560fee4019a2c76f5fb65d0d19d4aa38a58fed1a668a287f09d27b6c96e57
+          - directory: checkout-legacy
+            wheel: onesell_checkout_legacy_cdek-0.1.0.dev3-py3-none-any.whl
+            sha256: cfb4e4be21cbf74355ff72f2a9fec14977599ade36a6a64182980e4f119f8d59
+    env:
+      NATIVE_WHEEL: onesell_connector_cdek-0.2.1-py3-none-any.whl
+      NATIVE_SHA256: db90575daab73777ccdb5785a4be50e43b160b97120996c09d242a6b279983b8
+      NATIVE_URL: https://github.com/msrv-1sell/1sell-connector-cdek/releases/download/v0.2.1/onesell_connector_cdek-0.2.1-py3-none-any.whl
+      BRIDGE_DIRECTORY: ${{ matrix.directory }}
+      BRIDGE_WHEEL: ${{ matrix.wheel }}
+      BRIDGE_SHA256: ${{ matrix.sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Fetch and verify the pinned native wheel
+        run: |
+          mkdir -p "$RUNNER_TEMP/native"
+          cd "$RUNNER_TEMP/native"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --retry 2 --max-time 60 --output "$NATIVE_WHEEL" "$NATIVE_URL"
+          printf '%s  %s\n' "$NATIVE_SHA256" "$NATIVE_WHEEL" | sha256sum --strict -c -
+      - name: Build and verify the bridge wheel
+        env:
+          SOURCE_DATE_EPOCH: '1798340000'
+          PYTHONHASHSEED: '0'
+        run: |
+          umask 077
+          python -m pip install setuptools==79.0.1
+          cp -R "$BRIDGE_DIRECTORY" "$RUNNER_TEMP/source"
+          find "$RUNNER_TEMP/source" -type f -exec chmod 600 {} +
+          python -m pip wheel --no-build-isolation --no-deps --no-index \
+            --wheel-dir "$RUNNER_TEMP/bridge" "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/bridge"
+          printf '%s  %s\n' "$BRIDGE_SHA256" "$BRIDGE_WHEEL" > SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
+      - name: Test the installed wheel and its pinned native dependency
+        run: |
+          python -m pip install httpx==0.28.1 'pytest>=8,<10' \
+            "$RUNNER_TEMP/native/$NATIVE_WHEEL" "$RUNNER_TEMP/bridge/$BRIDGE_WHEEL"
+          python -m pip check
+          python -I -m pytest -q --import-mode=importlib "$BRIDGE_DIRECTORY/tests"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.directory }}
+          path: ${{ runner.temp }}/bridge/
+          if-no-files-found: error
