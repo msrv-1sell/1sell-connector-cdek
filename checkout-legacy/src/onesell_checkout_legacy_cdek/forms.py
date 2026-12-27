@@ -34,6 +34,9 @@ class Package(StrictModel):
     height: PositiveInt
 
 
+DOOR_TARIFFS = (137, 139)
+
+
 class CdekSettings(StrictModel):
     origin_city_code: PositiveInt
     tariff_code: Literal[136, 137, 138, 139]
@@ -44,7 +47,7 @@ class CdekSettings(StrictModel):
 
     @property
     def delivery_mode(self) -> Literal["pickup_point", "door"] | None:
-        if self.tariff_code in (137, 139):
+        if self.tariff_code in DOOR_TARIFFS:
             return "door"
         return "pickup_point" if self.shipment_point or self.origin_address else None
 

@@ -10,7 +10,7 @@ import pytest
 
 def adapter():
     point, = entry_points(group="onesell.checkout.legacy.shipping.v1", name="cdek")
-    assert point.dist.version == "0.1.0.dev3"
+    assert point.dist.version == "0.1.0.dev4"
     return point.load()()
 
 
@@ -132,3 +132,33 @@ def test_saved_shipment_label_policy_before_and_after_read():
     assert not bridge.can_label("CREATED", None, "123", cancel_requested=False)
     assert not bridge.can_label("CREATED", "shipment-id", "123", cancel_requested=True)
     assert not bridge.can_label("DELIVERED", "shipment-id", "123", cancel_requested=False)
+
+
+def test_only_completed_carrier_cancellation_is_idempotently_terminal():
+    bridge = adapter()
+    assert bridge.cancellation_complete("REMOVED")
+    assert bridge.cancellation_complete("DELETED")
+    assert not any(bridge.cancellation_complete(stage) for stage in (
+        "DELIVERED", "CANCEL_PENDING", "CREATED", "UNKNOWN", None,
+    ))
+
+
+def test_historical_shipping_projection_uses_saved_tariff_and_never_projects_private_data():
+    bridge = adapter()
+    old_pickup = {
+        "method": "carrier", "tariff_code": 136, "fee": "0.00", "provider": "cdek",
+        "pickup_point_code": "TEST001", "address": {"display": "Test pickup", "secret": "address-note"},
+        "dispatch": "private", "city_code": 44,
+    }
+    assert bridge.project_order_shipping(old_pickup) == {
+        "method": "carrier", "fee": "0.00", "provider": "cdek", "pickup_point_code": "TEST001",
+        "address": {"display": "Test pickup"},
+    }
+    for tariff in (137, 139):
+        assert bridge.project_order_shipping({**old_pickup, "tariff_code": tariff, "address": None}) == {
+            "method": "carrier", "fee": "0.00", "provider": "cdek", "pickup_point_code": None,
+            "address": {"display": "Курьерская доставка"},
+        }
+    assert bridge.project_order_shipping({**old_pickup, "address": None}) is None
+    assert bridge.project_order_shipping({**old_pickup, "method": "pickup"}) is None
+    assert bridge.project_order_shipping({**old_pickup, "fee": None}) is None

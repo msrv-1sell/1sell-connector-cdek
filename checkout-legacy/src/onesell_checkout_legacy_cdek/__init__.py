@@ -9,7 +9,7 @@ class CdekLegacy:
     def manifest(self):
         return {
             "contract": "checkout-legacy/v1", "kind": "shipping", "adapter_id": "cdek",
-            "adapter_version": "0.1.0.dev3", "native_distribution": "onesell-connector-cdek",
+            "adapter_version": "0.1.0.dev4", "native_distribution": "onesell-connector-cdek",
             "native_version": "0.2.1", "revision": "0.1.47",
         }
 
@@ -25,6 +25,8 @@ class CdekLegacy:
     is_terminal = staticmethod(carriage.is_terminal)
     can_cancel = staticmethod(carriage.can_cancel)
     can_label = staticmethod(carriage.can_label)
+    cancellation_complete = staticmethod(carriage.cancellation_complete)
+    project_order_shipping = staticmethod(carriage.project_order_shipping)
 
     def offer_ids(self, settings):
         return tuple(sorted(settings.packages))

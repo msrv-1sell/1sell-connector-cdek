@@ -28,8 +28,8 @@ jobs:
             wheel: onesell_checkout_cdek-0.3.0.dev3-py3-none-any.whl
             sha256: 230560fee4019a2c76f5fb65d0d19d4aa38a58fed1a668a287f09d27b6c96e57
           - directory: checkout-legacy
-            wheel: onesell_checkout_legacy_cdek-0.1.0.dev3-py3-none-any.whl
-            sha256: cfb4e4be21cbf74355ff72f2a9fec14977599ade36a6a64182980e4f119f8d59
+            wheel: onesell_checkout_legacy_cdek-0.1.0.dev4-py3-none-any.whl
+            sha256: 6f5acfb1ad9765a6a7a520e55522c924854057e1cc741aab64bf5a09d4093fe6
     env:
       NATIVE_WHEEL: onesell_connector_cdek-0.2.1-py3-none-any.whl
       NATIVE_SHA256: db90575daab73777ccdb5785a4be50e43b160b97120996c09d242a6b279983b8

@@ -10,7 +10,11 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StrictInt, StringConstraints, model_validator
 
 
-TERMINAL_STAGES = frozenset({"REMOVED", "DELETED", "DELIVERED"})
+from .forms import DOOR_TARIFFS
+
+
+_CANCELED = frozenset({"REMOVED", "DELETED"})
+TERMINAL_STAGES = _CANCELED | {"DELIVERED"}
 STAGES = TERMINAL_STAGES | {
     "UNKNOWN", "PENDING", "ACCEPTED", "CREATED", "CANCEL_PENDING",
     "RECEIVED_AT_SENDER_WAREHOUSE", "READY_FOR_SHIPMENT_IN_SENDER_CITY",
@@ -23,6 +27,7 @@ STAGES = TERMINAL_STAGES | {
 }
 _CANCELLABLE = {"CREATED", "ACCEPTED"}
 _POINT = r"^[a-zA-Z0-9_-]{1,64}$"
+_COURIER_DISPLAY = "Курьерская доставка"
 
 
 class PickupPoint(BaseModel):
@@ -108,6 +113,10 @@ def stage_advances(current, observed):
     )
 
 
+def cancellation_complete(stage):
+    return isinstance(stage, str) and stage in _CANCELED
+
+
 def can_cancel(stage, shipment_id):
     return isinstance(stage, str) and stage in _CANCELLABLE and bool(shipment_id)
 
@@ -141,11 +150,26 @@ def pickup_selection(estimate, settings, pickup_point):
     if settings.delivery_mode == "door":
         if pickup_point is not None:
             raise ValueError("shipping_pickup_point_unexpected")
-        return {"address": {"display": "Курьерская доставка"}}
+        return {"address": {"display": _COURIER_DISPLAY}}
     point = next((point for point in estimate["points"] if point["code"] == pickup_point), None)
     if point is None:
         raise ValueError("shipping_pickup_point_invalid")
     return {"pickup_point_code": point["code"], "address": {"display": point["address"]}}
+
+
+def project_order_shipping(snapshot):
+    """Project the historical seller view from the stored carrier snapshot."""
+    if not isinstance(snapshot, dict) or snapshot.get("method") != "carrier":
+        return None
+    projection = {key: snapshot.get(key) for key in ("method", "fee", "provider", "pickup_point_code")}
+    address = snapshot.get("address")
+    display = address.get("display") if isinstance(address, dict) else None
+    if snapshot.get("tariff_code") in DOOR_TARIFFS:
+        projection["pickup_point_code"] = None
+        display = _COURIER_DISPLAY
+    if not display or projection["fee"] is None or projection["provider"] is None:
+        return None
+    return {**projection, "address": {"display": display}}
 
 
 def _require(condition):
