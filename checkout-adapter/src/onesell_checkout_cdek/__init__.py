@@ -5,6 +5,7 @@ from hashlib import sha256
 import hmac
 import json
 import re
+from uuid import UUID
 
 from onesell_connector_cdek._base import CdekError
 from onesell_connector_cdek.client import CdekClient
@@ -12,9 +13,9 @@ from onesell_connector_cdek.client import CdekClient
 
 _DESCRIPTOR = {
     "contract": "checkout-adapter/v1", "kind": "shipping", "adapter_id": "cdek",
-    "adapter_version": "0.3.0.dev3", "title": "CDEK", "mode": "test",
+    "adapter_version": "0.3.0.dev4", "title": "CDEK", "mode": "test",
     "capabilities": ["shipping.quote", "shipping.create", "shipping.lookup", "shipping.parcels",
-                     "shipping.eta", "shipping.split", "shipping.tracking"],
+                     "shipping.eta", "shipping.split", "shipping.tracking", "shipping.cancel-async", "shipping.label-async"],
     "countries": ["RU"], "currencies": ["RUB"],
     "methods": [{"id": "pickup-point", "title": "Pickup point", "delivery_mode": "pickup_point"},
                 {"id": "door", "title": "Door", "delivery_mode": "door"}],
@@ -100,7 +101,7 @@ def _quote_digest(context, dispatch, method, deadline):
 
 
 def _reference(request):
-    sender = request.get("sender_ref", request.get("operation_id"))
+    sender = request.get("sender_ref", request.get("shipment_operation_id", request.get("operation_id")))
     if not isinstance(sender, str) or not _REFERENCE.fullmatch(sender):
         raise ValueError("shipment_identifier_invalid")
     return {"order_number": sender, "shipment_id": request.get("external_id")}
@@ -279,10 +280,62 @@ class CdekCheckout:
         client, *_ = self._client(context)
         return {"status": "pending", "label_id": client.request_label(**terms)}
 
+    @staticmethod
+    def _action(request):
+        action = request["action"]
+        identity, shipment = (str(UUID(request[key])) for key in ("operation_id", "shipment_operation_id"))
+        if action not in {"cancel", "label"} or request["operation_id"] != identity or request["shipment_operation_id"] != shipment:
+            raise ValueError("shipping_action_invalid")
+        external = str(UUID(request["external_id"]))
+        if external != request["external_id"]:
+            raise ValueError("shipping_action_invalid")
+        return identity, action, {"order_number": shipment, "shipment_id": external}
+
+    @staticmethod
+    def _cancel_state(order):
+        if order["status"] in {"REMOVED", "DELETED", "CANCELED"}:
+            return "succeeded"
+        if order["status"] == "CANCEL_PENDING":
+            return "pending"
+        return "unknown"
+
+    def start_shipment_action(self, context, request):
+        identity, action, terms = self._action(request)
+        if request.get("action_ref") is not None:
+            raise ValueError("shipping_action_invalid")
+        result = {"operation_id": identity, "status": "unknown"}
+        client, *_ = self._client(context)
+        try:
+            if action == "label":
+                label = client.request_label(**terms)
+                return {**result, "status": "pending", "action_ref": label}
+            return {**result, "status": self._cancel_state(client.cancel_shipment(**terms))}
+        except CdekError as error:
+            if str(error) == "cdek_not_cancellable":
+                return {**result, "status": "failed"}
+            return result
+
+    def lookup_shipment_action(self, context, request):
+        identity, action, terms = self._action(request)
+        label = request.get("action_ref")
+        result = {"operation_id": identity, "status": "unknown"}
+        client, *_ = self._client(context)
+        try:
+            if action == "cancel":
+                if label is not None:
+                    raise ValueError("shipping_action_invalid")
+                return {**result, "status": self._cancel_state(client.fetch_shipment(**terms))}
+            if label is None:
+                return result
+            data = client.fetch_label(**terms, label_id=label)
+            return {**result, "status": "pending" if data is None else "succeeded", "action_ref": label}
+        except CdekError:
+            return result
+
     def label(self, context, request):
         """This read-only call requires the carrier's persisted print job ID."""
         terms = _reference(request)
-        label_id = request.get("label_id")
+        label_id = request.get("action_ref", request.get("label_id"))
         if not terms["shipment_id"] or not isinstance(label_id, str):
             raise ValueError("shipping_label_unavailable")
         client, *_ = self._client(context)

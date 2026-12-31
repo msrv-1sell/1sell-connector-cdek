@@ -25,8 +25,8 @@ jobs:
       matrix:
         include:
           - directory: checkout-adapter
-            wheel: onesell_checkout_cdek-0.3.0.dev3-py3-none-any.whl
-            sha256: 230560fee4019a2c76f5fb65d0d19d4aa38a58fed1a668a287f09d27b6c96e57
+            wheel: onesell_checkout_cdek-0.3.0.dev4-py3-none-any.whl
+            sha256: 5e7c5d0bbcd60852b9a9d35770f943e5b411de119a8758d10daf44f66e954cbf
           - directory: checkout-legacy
             wheel: onesell_checkout_legacy_cdek-0.1.0.dev4-py3-none-any.whl
             sha256: 6f5acfb1ad9765a6a7a520e55522c924854057e1cc741aab64bf5a09d4093fe6

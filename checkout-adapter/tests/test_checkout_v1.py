@@ -127,3 +127,64 @@ def test_label_read_and_cancellation_never_start_without_separate_claim():
     label = adapter.label(PROFILE, dict(args, label_id=LABEL_ID))
     assert label["status"] == "ready" and label["content"].startswith(b"%PDF-")
     assert [path for method, path in calls if method == "POST" and path != "/v2/oauth/token"] == ["/v2/print/barcodes"]
+
+
+def test_async_actions_reconcile_without_repeating_a_mutation():
+    calls = []
+    sender = "51a38999-63c9-4c44-95e3-f3eee8da5414"
+    observation = {"status": "CREATED"}
+    fault = {"label": False, "cancel": False}
+
+    def provider(request):
+        path = request.url.path
+        calls.append((request.method, path))
+        assert request.url.host == "api.edu.cdek.ru"
+        if path == "/v2/oauth/token":
+            return httpx.Response(200, json={"access_token": "fixture-only"})
+        if path == "/v2/orders/" + SHIPMENT_ID:
+            if request.method == "DELETE":
+                observation["status"] = "REMOVED"
+                if fault["cancel"]:
+                    raise httpx.ReadError("synthetic response lost", request=request)
+                return httpx.Response(202, json={"entity": {"uuid": SHIPMENT_ID}})
+            return httpx.Response(200, json={"entity": {
+                "uuid": SHIPMENT_ID, "number": sender, "cdek_number": "123456789",
+                "statuses": [{"code": observation["status"]}],
+            }})
+        if path == "/v2/print/barcodes":
+            if fault["label"]:
+                raise httpx.ReadError("synthetic response lost", request=request)
+            return httpx.Response(202, json={"entity": {"uuid": LABEL_ID}})
+        if path.endswith(".pdf"):
+            return httpx.Response(200, headers={"Content-Type": "application/pdf"}, content=b"%PDF-1.4\n%%EOF")
+        assert request.method == "GET" and path == f"/v2/print/barcodes/{LABEL_ID}"
+        return httpx.Response(200, json={"entity": {
+            "uuid": LABEL_ID, "orders": [{"order_uuid": SHIPMENT_ID}], "statuses": [{"code": "READY"}],
+        }})
+
+    def connected():
+        return CdekCheckout(transport=httpx.MockTransport(provider))
+
+    args = {"operation_id": "346a0904-13c1-4391-84e6-591a28324c68", "order_id": "synthetic",
+            "shipment_operation_id": sender, "external_id": SHIPMENT_ID}
+    label = dict(args, action="label")
+    assert connected().lookup_shipment_action(PROFILE, label)["status"] == "unknown"
+    fault["label"] = True
+    assert connected().start_shipment_action(PROFILE, label)["status"] == "unknown"
+    assert connected().lookup_shipment_action(PROFILE, label)["status"] == "unknown"
+    assert calls.count(("POST", "/v2/print/barcodes")) == 1
+
+    fault["label"] = False
+    label = dict(label, operation_id="35a45432-e512-4cb2-a6af-1aaa647fee51")
+    started = connected().start_shipment_action(PROFILE, label)
+    assert started == {"operation_id": label["operation_id"], "status": "pending", "action_ref": LABEL_ID}
+    stored = dict(label, action_ref=started["action_ref"])
+    assert connected().lookup_shipment_action(PROFILE, stored)["status"] == "succeeded"
+    assert connected().label(PROFILE, stored)["content"].startswith(b"%PDF-")
+    assert calls.count(("POST", "/v2/print/barcodes")) == 2
+
+    fault["cancel"] = True
+    cancel = dict(args, action="cancel", operation_id="163c93ab-e4fa-4959-bdc9-28e1e3fd28f8")
+    assert connected().start_shipment_action(PROFILE, cancel)["status"] in {"succeeded", "unknown"}
+    assert connected().lookup_shipment_action(PROFILE, cancel)["status"] == "succeeded"
+    assert calls.count(("DELETE", f"/v2/orders/{SHIPMENT_ID}")) == 1
